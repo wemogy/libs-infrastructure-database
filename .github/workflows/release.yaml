@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
 
       - name: Get version for next release
-        uses: wemogy/get-release-version-action@v4.3.2
+        uses: wemogy/get-release-version-action@v5.0.0
         id: release-version
         if: ${{ github.event.inputs.version == '' }}
         with:
@@ -40,11 +40,14 @@ jobs:
           git-email: it@wemogy.com
           mode: semantic
 
-      # The version action walks the history in reverse *commit date* order and stops at the
-      # commit the previous tag points at, so a branch that was open while another release was cut
-      # carries commits older than that tag which are never analyzed. That is how the breaking
-      # changes of v5 shipped as the minor v4.4.0. This compares the same range by *ancestry* and
-      # stops the release rather than letting a breaking change out under a minor number.
+      # Up to v4.3.2 the version action walked the history in reverse *commit date* order and
+      # stopped at the commit the previous tag points at, so a branch that was open while another
+      # release was cut carried commits older than that tag which were never analyzed. That is how
+      # the breaking changes of v5 shipped as the minor v4.4.0. Since v4.3.8 the action resolves
+      # the range by ancestry and takes the highest version as the previous one (before, the tag
+      # on the newest commit: v4.4.0 instead of v5.0.0, which gave v4.5.0). This step stays as a
+      # second check: it compares the same range by *ancestry* and stops the release rather than
+      # letting a breaking change out under a minor number.
       - name: Verify the bump covers every breaking change
         if: ${{ github.event.inputs.version == '' && steps.release-version.outputs.tag-created == 'true' }}
         env:
@@ -145,6 +148,10 @@ jobs:
         with:
           name: Version ${{ github.event.inputs.version || steps.release-version.outputs.version }}
           tag_name: ${{ github.event.inputs.version && format('v{0}', github.event.inputs.version) || steps.release-version.outputs.version-name }}
+          # A tag that does not exist yet (a version given by hand) is created by this step. Without
+          # a target it lands on the head of the default branch, not on the commit that was built:
+          # that is how v5.0.0 ended up on an older commit of main than v4.4.0.
+          target_commitish: ${{ github.sha }}
           prerelease: ${{ github.event.inputs.pre-release || false }}
           generate_release_notes: true
         env:

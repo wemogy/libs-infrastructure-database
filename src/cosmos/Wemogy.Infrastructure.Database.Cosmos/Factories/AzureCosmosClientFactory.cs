@@ -60,6 +60,14 @@ namespace Wemogy.Infrastructure.Database.Cosmos.Factories
             var options = CreateOptions(insecureDevelopmentMode, applicationName);
             configureOptions(options);
 
+            // A caller that switched to gateway mode still carries the direct-mode default set by
+            // CreateOptions, which the SDK rejects there. Drop it, so picking the transport is enough.
+            if (options.ConnectionMode == ConnectionMode.Gateway
+                && options.IdleTcpConnectionTimeout == DefaultIdleTcpConnectionTimeout)
+            {
+                options.IdleTcpConnectionTimeout = null;
+            }
+
             if (containers == null)
             {
                 return new CosmosClient(connectionString, options);

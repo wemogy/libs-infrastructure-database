@@ -106,4 +106,17 @@ public class CosmosClientFactoryTests : CosmosUnitTestBase
         seen.IdleTcpConnectionTimeout.ShouldBe(AzureCosmosClientFactory.DefaultIdleTcpConnectionTimeout);
         seen.ApplicationName.ShouldBe(TestingConstants.DatabaseName);
     }
+
+    [Fact]
+    public void FromConnectionString_ShouldLetTheCallerSwitchToGatewayMode()
+    {
+        // Act: the caller only picks the transport and knows nothing of the direct-mode default
+        using var cosmosClient = AzureCosmosClientFactory.FromConnectionString(
+            OfflineConnectionString,
+            options => options.ConnectionMode = ConnectionMode.Gateway);
+
+        // Assert
+        cosmosClient.ClientOptions.ConnectionMode.ShouldBe(ConnectionMode.Gateway);
+        cosmosClient.ClientOptions.IdleTcpConnectionTimeout.ShouldBeNull();
+    }
 }

@@ -3,7 +3,12 @@ services:
     # Linux-based vNext emulator (GA since 2026-06-02): runs natively on x64 and
     # ARM64, boots in seconds and needs a fraction of the memory of the legacy
     # mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator image.
-    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
+    # Pinned to a dated release: with the floating vnext-latest tag a new emulator changed the
+    # result of a test without any change in this repository (EN20261123 evaluates arithmetic
+    # in a patch condition, which EN20261019 refuses with a bad request, see
+    # PatchAsync_ShouldSurfaceAConditionTheDatabaseRefuses). Raise the tag on purpose and
+    # adjust the tests that pin emulator behaviour in the same change.
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-EN20261019
     container_name: cosmosdb
     ports:
       - '8081:8081' # gateway endpoint

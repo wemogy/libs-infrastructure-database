@@ -28,6 +28,13 @@ services
 
 Provider specifics:
 
+- A client created from a connection string closes direct-mode connections that were idle for
+  10 minutes (`IdleTcpConnectionTimeout`). The SDK default keeps them forever; Azure drops such a
+  connection silently and the next request on it fails with `408 ReceiveTimeout`. To change this
+  or any other client option, pass a callback that runs after the defaults:
+  `new CosmosDatabaseClientFactory(connectionString, databaseName, options => options.RequestTimeout = TimeSpan.FromSeconds(20))`,
+  or the same third argument on `services.AddCosmosDatabase(...)`. A `CosmosClient` you create
+  yourself is used as it is.
 - Property names are serialized as **camelCase**, and `null` values are omitted.
 - The `[ETag]` attribute enables [optimistic concurrency](./09-optimistic-concurrency.md).
 - [Transactional batches](./12-transactional-batch.md) are mapped onto the native

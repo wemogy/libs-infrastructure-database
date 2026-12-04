@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Azure.Cosmos;
@@ -44,6 +45,42 @@ namespace Wemogy.Infrastructure.Database.Cosmos.Factories
             insecureDevelopmentMode,
             containerNames?.Select(c => (databaseName, c)).ToList(),
             databaseName),
+                databaseName,
+                enableLogging,
+                leaseContainerName)
+        {
+        }
+
+        /// <param name="connectionString">The connection string of the Cosmos DB account</param>
+        /// <param name="databaseName">The database every repository of this factory reads and writes</param>
+        /// <param name="configureClientOptions">
+        ///     Adjusts the options of the client this factory creates, after the defaults were set
+        /// </param>
+        /// <param name="insecureDevelopmentMode">
+        ///     Skips certificate checks and uses gateway mode, to talk to the local emulator
+        /// </param>
+        /// <param name="enableLogging">Logs the queries the repositories issue to the console</param>
+        /// <param name="containerNames">
+        ///     The containers this application commonly uses, to speed up the initialization
+        /// </param>
+        /// <param name="leaseContainerName">
+        ///     The container the change feed processors keep their leases in (see the other constructor)
+        /// </param>
+        public CosmosDatabaseClientFactory(
+            string connectionString,
+            string databaseName,
+            Action<CosmosClientOptions> configureClientOptions,
+            bool insecureDevelopmentMode = false,
+            bool enableLogging = false,
+            List<string>? containerNames = null,
+            string leaseContainerName = CosmosDatabaseClientOptions.DefaultLeaseContainerName)
+            : this(
+                AzureCosmosClientFactory.FromConnectionString(
+                    connectionString,
+                    configureClientOptions,
+                    insecureDevelopmentMode,
+                    containerNames?.Select(c => (databaseName, c)).ToList(),
+                    databaseName),
                 databaseName,
                 enableLogging,
                 leaseContainerName)

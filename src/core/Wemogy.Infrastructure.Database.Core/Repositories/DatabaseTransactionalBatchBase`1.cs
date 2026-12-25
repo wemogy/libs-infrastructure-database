@@ -98,6 +98,17 @@ public abstract class DatabaseTransactionalBatchBase<TEntity> : IDatabaseTransac
     }
 
     /// <inheritdoc />
+    public IDatabaseTransactionalBatch<TEntity> Delete(TEntity entity)
+    {
+        EnsureNotExecuted();
+        EnsureCapacity();
+        EnsureSamePartition(entity);
+        ApplyDelete(entity);
+        OperationCount++;
+        return this;
+    }
+
+    /// <inheritdoc />
     public IDatabaseTransactionalBatch<TEntity> Patch(
         string id,
         Action<IPatchOperations<TEntity>> operations,
@@ -159,6 +170,14 @@ public abstract class DatabaseTransactionalBatchBase<TEntity> : IDatabaseTransac
     /// </summary>
     /// <param name="id">The id of the entity to delete</param>
     protected abstract void ApplyDelete(string id);
+
+    /// <summary>
+    ///     Records a delete operation that carries the eTag of the entity as a precondition, if
+    ///     the entity opts into optimistic concurrency and has one. Called after the operation has
+    ///     been validated.
+    /// </summary>
+    /// <param name="entity">The entity to delete, as it was read</param>
+    protected abstract void ApplyDelete(TEntity entity);
 
     /// <summary>
     ///     Records a patch operation. Called after the operations have been validated.

@@ -29,13 +29,14 @@ namespace Wemogy.Infrastructure.Database.InMemory.Client
         public InMemoryTransactionalBatchOperationKind Kind { get; }
 
         /// <summary>
-        ///     The entity to write, null for a <see cref="InMemoryTransactionalBatchOperationKind.Delete"/>.
+        ///     The entity to write, or for a <see cref="InMemoryTransactionalBatchOperationKind.Delete"/>
+        ///     the entity whose eTag is the precondition. Null for a delete by id and for a patch.
         /// </summary>
         public TEntity? Entity { get; }
 
         /// <summary>
-        ///     The id to delete or to patch, null for every other kind, which carries the id on
-        ///     its entity.
+        ///     The id to delete or to patch, null for every other kind and for a delete of an
+        ///     entity, which carry the id on their entity.
         /// </summary>
         public string? Id { get; }
 
@@ -81,6 +82,14 @@ namespace Wemogy.Infrastructure.Database.InMemory.Client
                 InMemoryTransactionalBatchOperationKind.Delete,
                 null,
                 id);
+        }
+
+        public static InMemoryTransactionalBatchOperation<TEntity> Delete(TEntity entity)
+        {
+            return new InMemoryTransactionalBatchOperation<TEntity>(
+                InMemoryTransactionalBatchOperationKind.Delete,
+                entity,
+                null);
         }
 
         public static InMemoryTransactionalBatchOperation<TEntity> Patch(

@@ -128,6 +128,23 @@ namespace Wemogy.Infrastructure.Database.Cosmos.Client
         }
 
         /// <inheritdoc />
+        protected override void ApplyDelete(TEntity entity)
+        {
+            var id = _resolveIdValue(entity);
+            _operationIds.Add(id);
+
+            // the same precondition a replace carries: a 412 for a stale eTag fails the whole
+            // batch and is reported as the eTag mismatch, because a delete is never a patch
+            _batch.DeleteItem(
+                id,
+                new TransactionalBatchItemRequestOptions
+                {
+                    EnableContentResponseOnWrite = false,
+                    IfMatchEtag = _resolveETagValue(entity)
+                });
+        }
+
+        /// <inheritdoc />
         protected override void ApplyPatch(
             string id,
             IReadOnlyList<DatabasePatchOperation> operations,
@@ -213,7 +230,7 @@ namespace Wemogy.Infrastructure.Database.Cosmos.Client
                         typeof(TEntity).Name);
 
                 // the same status covers two different answers: a patch condition that did not
-                // hold, and a replace whose eTag is stale. Only an operation that carried a
+                // hold, and a replace or delete whose eTag is stale. Only an operation that carried a
                 // condition can be the former
                 case HttpStatusCode.PreconditionFailed when patchCondition != null:
                     return PatchError.ConditionNotMet(

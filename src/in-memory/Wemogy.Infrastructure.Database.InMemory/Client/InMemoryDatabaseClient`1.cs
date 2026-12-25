@@ -485,7 +485,8 @@ namespace Wemogy.Infrastructure.Database.InMemory.Client
         {
             if (operation.Kind == InMemoryTransactionalBatchOperationKind.Delete)
             {
-                var idToDelete = operation.Id!;
+                var entityToDelete = operation.Entity;
+                var idToDelete = entityToDelete == null ? operation.Id! : ResolveIdValue(entityToDelete);
                 var indexToDelete = FindEntityIndex(
                     entities,
                     idToDelete);
@@ -497,6 +498,17 @@ namespace Wemogy.Infrastructure.Database.InMemory.Client
                         idToDelete,
                         partitionKey.ToString(),
                         typeof(TEntity).Name);
+                }
+
+                // a delete of an entity carries its eTag as a precondition, like a replace does
+                if (entityToDelete != null && !ETagMatches(
+                        entityToDelete,
+                        entities[indexToDelete]))
+                {
+                    throw TransactionalBatchError.ETagMismatch(
+                        operationIndex,
+                        idToDelete,
+                        partitionKey.ToString());
                 }
 
                 var deletedEntity = entities[indexToDelete];

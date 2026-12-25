@@ -64,6 +64,12 @@ namespace Wemogy.Infrastructure.Database.InMemory.Client
         }
 
         /// <inheritdoc />
+        protected override void ApplyDelete(TEntity entity)
+        {
+            _operations.Add(InMemoryTransactionalBatchOperation<TEntity>.Delete(entity));
+        }
+
+        /// <inheritdoc />
         protected override void ApplyPatch(
             string id,
             IReadOnlyList<DatabasePatchOperation> operations,

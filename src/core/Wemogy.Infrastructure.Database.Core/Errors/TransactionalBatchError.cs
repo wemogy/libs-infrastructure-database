@@ -72,8 +72,8 @@ public static class TransactionalBatchError
     }
 
     /// <summary>
-    ///     A <c>Replace</c> operation of the batch carried an eTag that no longer matches the
-    ///     version in the database.
+    ///     A <c>Replace</c> or <c>Delete</c> operation of the batch carried an eTag that no longer
+    ///     matches the version in the database.
     /// </summary>
     public static PreconditionFailedErrorException ETagMismatch(int operationIndex, string id, string partitionKey)
     {

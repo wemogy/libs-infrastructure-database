@@ -70,6 +70,14 @@ internal class MultiTenantTransactionalBatch<TEntity> : IDatabaseTransactionalBa
         }
     }
 
+    public IDatabaseTransactionalBatch<TEntity> Delete(TEntity entity)
+    {
+        // the entity is checked against the batch's partition, which carries the tenant prefix
+        return AddPrefixed(
+            entity,
+            _transactionalBatch.Delete);
+    }
+
     public IDatabaseTransactionalBatch<TEntity> Patch(
         string id,
         Action<IPatchOperations<TEntity>> operations,

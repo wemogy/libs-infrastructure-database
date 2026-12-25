@@ -32,14 +32,15 @@ Every method returns the batch, so calls chain. `Create`, `Replace`, `Upsert` an
 | `Replace(entity)` | Fails the batch if the entity does not exist, or if its eTag is stale |
 | `Upsert(entity)` | Inserts or updates, no precondition |
 | `Delete(id)` | Hard delete, fails the batch if the entity does not exist |
+| `Delete(entity)` | Hard delete, fails the batch if the entity does not exist, or if its eTag is stale |
 
 ## How it works
 
 The argument of `CreateTransactionalBatch` is the **logical partition** the batch runs
-against. Every entity added to it has to live in that partition: `Create`, `Replace`
-and `Upsert` throw immediately — when the operation is *added*, not when the batch is
-executed — if the `[PartitionKey]` value of the entity differs, so the stack trace
-points at the offending call.
+against. Every entity added to it has to live in that partition: `Create`, `Replace`,
+`Upsert` and `Delete(entity)` throw immediately — when the operation is *added*, not
+when the batch is executed — if the `[PartitionKey]` value of the entity differs, so
+the stack trace points at the offending call.
 
 For an entity with a [hierarchical partition key](./14-hierarchical-partition-keys.md), the
 partition is the **whole** hierarchy: every component has to match, not just the broadest one.
@@ -65,13 +66,29 @@ valid — the replace sees what the create added.
 | More than 100 operations | `UnexpectedErrorException` | `TransactionalBatchOperationLimitExceeded` |
 | `Create` on an existing id | `ConflictErrorException` | `AlreadyExists` |
 | `Replace` / `Delete` on a missing entity | `NotFoundErrorException` | `EntityNotFound` |
-| Stale eTag on `Replace` | `PreconditionFailedErrorException` | `EtagMismatch` |
+| Stale eTag on `Replace` / `Delete(entity)` | `PreconditionFailedErrorException` | `EtagMismatch` |
 | Any other batch failure | `FailureErrorException` | `TransactionalBatchFailed` |
 | Executing a batch twice, or adding to an executed batch | `UnexpectedErrorException` | `TransactionalBatchAlreadyExecuted` |
 
 Optimistic concurrency carries over: a `Replace` of an entity that opts into
 [eTags](./09-optimistic-concurrency.md) sends the eTag it was read with as a
 precondition, and a mismatch fails the **whole** batch.
+
+`Delete(entity)` does the same for a delete: pass the entity as you read it, and the batch
+fails if the document changed since — for example when you delete a document together with
+records derived from it and must not lose a concurrent update. An entity without an eTag
+(one that does not opt in, or was built rather than read) is deleted unconditionally, like
+`Delete(id)`.
+
+```csharp
+var obsoleteUser = await userRepository.GetAsync(obsoleteUserId, tenantId);
+
+await userRepository
+    .CreateTransactionalBatch(tenantId)
+    .Delete(obsoleteUser) // fails with EtagMismatch if the user changed since the read
+    .Create(newUser)
+    .ExecuteAsync();
+```
 
 ## Constraints
 
@@ -107,7 +124,7 @@ identically every time. Re-read the entities, rebuild the batch, execute it agai
 A [multi-tenant](./04-multi-tenancy.md) repository prefixes the partition key of the batch and of
 every entity added to it with the tenant id, just like its other write methods do. Pass the
 unprefixed partition key, exactly as you would to `GetAsync`; the instance you hand to `Create`,
-`Replace` or `Upsert` is not modified, the batch works on a copy of it.
+`Replace`, `Upsert` or `Delete` is not modified, the batch works on a copy of it.
 
 That copy is taken when the operation is *added*, while a plain repository reads the entity when
 the batch is *executed*. Mutating an entity after adding it to a batch therefore reaches the store

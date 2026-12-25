@@ -171,6 +171,148 @@ public partial class RepositoryTestBase
     }
 
     [Fact]
+    public async Task TransactionalBatch_ShouldDeleteEntityWithCurrentETagTogetherWithOtherOperations()
+    {
+        // Arrange
+        await ResetAsync();
+        var partitionKey = NewPartitionKey();
+        var user = await MicrosoftUserRepository.CreateAsync(NewUser(partitionKey));
+        var userToDelete = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        var userToCreate = NewUser(partitionKey);
+
+        // Act
+        await MicrosoftUserRepository.CreateTransactionalBatch(partitionKey)
+            .Delete(userToDelete)
+            .Create(userToCreate)
+            .ExecuteAsync();
+
+        // Assert
+        await Should.ThrowAsync<NotFoundErrorException>(
+            () => MicrosoftUserRepository.GetAsync(
+                user.Id,
+                partitionKey));
+
+        var createdUser = await MicrosoftUserRepository.GetAsync(
+            userToCreate.Id,
+            partitionKey);
+        createdUser.Firstname.ShouldBe(userToCreate.Firstname);
+    }
+
+    [Fact]
+    public async Task TransactionalBatch_ShouldThrowPreconditionFailedWhenDeletingEntityWithStaleETag()
+    {
+        // Arrange
+        await ResetAsync();
+        var partitionKey = NewPartitionKey();
+        var user = await MicrosoftUserRepository.CreateAsync(NewUser(partitionKey));
+        var staleUser = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        var freshUser = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        freshUser.Firstname = "Fresh";
+        await MicrosoftUserRepository.ReplaceAsync(freshUser);
+
+        var otherUser = NewUser(partitionKey);
+
+        var batch = MicrosoftUserRepository.CreateTransactionalBatch(partitionKey)
+            .Create(otherUser)
+            .Delete(staleUser);
+
+        // Act
+        var exception = await Should.ThrowAsync<PreconditionFailedErrorException>(() => batch.ExecuteAsync());
+
+        // Assert: the same error a stale replace raises, and nothing of the batch was applied
+        exception.Code.ShouldBe("EtagMismatch");
+
+        var persistedUser = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        persistedUser.Firstname.ShouldBe("Fresh");
+
+        await Should.ThrowAsync<NotFoundErrorException>(
+            () => MicrosoftUserRepository.GetAsync(
+                otherUser.Id,
+                partitionKey));
+    }
+
+    [Fact]
+    public async Task TransactionalBatch_ShouldThrowNotFoundWhenDeletingMissingEntity()
+    {
+        // Arrange
+        await ResetAsync();
+        var partitionKey = NewPartitionKey();
+        var user = await MicrosoftUserRepository.CreateAsync(NewUser(partitionKey));
+        var userRead = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        await MicrosoftUserRepository.DeleteAsync(
+            user.Id,
+            partitionKey);
+        var userToCreate = NewUser(partitionKey);
+
+        var batch = MicrosoftUserRepository.CreateTransactionalBatch(partitionKey)
+            .Create(userToCreate)
+            .Delete(userRead);
+
+        // Act
+        await Should.ThrowAsync<NotFoundErrorException>(() => batch.ExecuteAsync());
+
+        // Assert
+        await Should.ThrowAsync<NotFoundErrorException>(
+            () => MicrosoftUserRepository.GetAsync(
+                userToCreate.Id,
+                partitionKey));
+    }
+
+    [Fact]
+    public async Task TransactionalBatch_ShouldDeleteEntityWithoutETagUnconditionally()
+    {
+        // Arrange
+        await ResetAsync();
+        var partitionKey = NewPartitionKey();
+        var user = await MicrosoftUserRepository.CreateAsync(NewUser(partitionKey));
+        var freshUser = await MicrosoftUserRepository.GetAsync(
+            user.Id,
+            partitionKey);
+        freshUser.Firstname = "Fresh";
+        await MicrosoftUserRepository.ReplaceAsync(freshUser);
+
+        // built rather than read, so it carries no eTag and asks for no precondition
+        var userWithoutETag = NewUser(
+            partitionKey,
+            user.Id);
+        userWithoutETag.ETag.ShouldBeNull();
+
+        // Act
+        await MicrosoftUserRepository.CreateTransactionalBatch(partitionKey)
+            .Delete(userWithoutETag)
+            .ExecuteAsync();
+
+        // Assert
+        await Should.ThrowAsync<NotFoundErrorException>(
+            () => MicrosoftUserRepository.GetAsync(
+                user.Id,
+                partitionKey));
+    }
+
+    [Fact]
+    public async Task TransactionalBatch_ShouldThrowWhenDeletingEntityOfAnotherPartition()
+    {
+        // Arrange
+        await ResetAsync();
+        var batch = MicrosoftUserRepository.CreateTransactionalBatch(NewPartitionKey());
+        var userOfAnotherPartition = NewUser(NewPartitionKey());
+
+        // Act & Assert
+        Should.Throw<UnexpectedErrorException>(() => batch.Delete(userOfAnotherPartition));
+        batch.OperationCount.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task TransactionalBatch_ShouldThrowForEntityOfAnotherPartition()
     {
         // Arrange

@@ -57,6 +57,17 @@ public interface IDatabaseTransactionalBatch<TEntity>
     IDatabaseTransactionalBatch<TEntity> Delete(string id);
 
     /// <summary>
+    ///     Deletes the given entity from the batch's partition. If the entity opts into optimistic
+    ///     concurrency via <see cref="Attributes.ETagAttribute"/> and carries an eTag, it is sent
+    ///     as a precondition and a mismatch fails the whole batch, the same way a stale
+    ///     <see cref="Replace"/> does. An entity without an eTag is deleted unconditionally, like
+    ///     <see cref="Delete(string)"/>. This is a hard delete as well.
+    /// </summary>
+    /// <param name="entity">The entity to delete, as it was read</param>
+    /// <returns>The same batch, so calls can be chained</returns>
+    IDatabaseTransactionalBatch<TEntity> Delete(TEntity entity);
+
+    /// <summary>
     ///     Applies a partial update to the document with the given id, optionally only if the
     ///     condition holds. A condition that does not hold fails the <em>whole</em> batch with a
     ///     <see cref="Wemogy.Core.Errors.Exceptions.ConflictErrorException"/> and the code
@@ -77,7 +88,7 @@ public interface IDatabaseTransactionalBatch<TEntity>
     ///     touching the database.
     ///     <para>
     ///         No entities are returned: a per-item result would need an index-aligned type
-    ///         that <see cref="Delete"/> cannot fill, and skipping the write response keeps the
+    ///         that a delete cannot fill, and skipping the write response keeps the
     ///         request charge down. A caller that needs the post-write state, e.g. the new eTag,
     ///         re-reads the entity.
     ///     </para>
